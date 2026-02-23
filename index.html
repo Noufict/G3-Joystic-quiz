@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>mBot2 Joystick Quiz</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Fredoka', sans-serif; }
+    
+    @keyframes bounce-in {
+      0% { transform: scale(0.3); opacity: 0; }
+      50% { transform: scale(1.05); }
+      70% { transform: scale(0.9); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    
+    @keyframes wiggle {
+      0%, 100% { transform: rotate(-3deg); }
+      50% { transform: rotate(3deg); }
+    }
+    
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    
+    @keyframes confetti-fall {
+      0% { transform: translateY(-100%) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100%) rotate(720deg); opacity: 0; }
+    }
+    
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 20px rgba(99, 102, 241, 0.4); }
+      50% { box-shadow: 0 0 40px rgba(99, 102, 241, 0.8); }
+    }
+    
+    @keyframes star-spin {
+      0% { transform: rotate(0deg) scale(0); }
+      50% { transform: rotate(180deg) scale(1.2); }
+      100% { transform: rotate(360deg) scale(1); }
+    }
+    
+    .bounce-in { animation: bounce-in 0.6s ease-out; }
+    .wiggle { animation: wiggle 0.5s ease-in-out; }
+    .float { animation: float 3s ease-in-out infinite; }
+    .pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+    .star-spin { animation: star-spin 0.8s ease-out; }
+    
+    .confetti {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      animation: confetti-fall 3s linear forwards;
+    }
+    
+    .robot-shadow {
+      filter: drop-shadow(0 10px 20px rgba(0,0,0,0.2));
+    }
+    
+    .answer-btn {
+      transition: all 0.2s ease;
+    }
+    
+    .answer-btn:hover {
+      transform: translateY(-4px);
+    }
+    
+    .answer-btn:active {
+      transform: translateY(0px);
+    }
+    
+    .progress-fill {
+      transition: width 0.5s ease-out;
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full">
+  <div id="app" class="h-full w-full overflow-auto bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500"><!-- Start Screen -->
+   <div id="start-screen" class="min-h-full flex flex-col items-center justify-center p-6 text-center">
+    <div class="float">
+     <svg class="w-32 h-32 mb-6 robot-shadow" viewbox="0 0 100 100"><!-- mBot2 Robot SVG --> <rect x="20" y="35" width="60" height="45" rx="8" fill="#4F46E5" /> <rect x="25" y="40" width="50" height="35" rx="5" fill="#312E81" /> <circle cx="38" cy="55" r="8" fill="#22D3EE" /> <circle cx="62" cy="55" r="8" fill="#22D3EE" /> <circle cx="38" cy="55" r="4" fill="#0E7490" /> <circle cx="62" cy="55" r="4" fill="#0E7490" /> <rect x="15" y="80" width="20" height="8" rx="4" fill="#6366F1" /> <rect x="65" y="80" width="20" height="8" rx="4" fill="#6366F1" /> <rect x="40" y="25" width="20" height="15" rx="3" fill="#A855F7" /> <circle cx="50" cy="30" r="3" fill="#F472B6" />
+     </svg>
+    </div>
+    <h1 id="title-text" class="text-4xl md:text-5xl font-bold text-white mb-4 drop-shadow-lg">mBot2 Joystick Quiz!</h1>
+    <p id="welcome-text" class="text-xl text-white/90 mb-8 max-w-md">Learn how to control your mBot2 robot with the joystick! 🎮</p><button onclick="startQuiz()" class="bg-yellow-400 hover:bg-yellow-300 text-purple-900 font-bold text-2xl px-10 py-4 rounded-full shadow-lg transform hover:scale-105 transition-all pulse-glow"> 🚀 Start Quiz! </button>
+    <div class="mt-8 flex gap-4"><span class="bg-white/20 backdrop-blur px-4 py-2 rounded-full text-white text-sm">📚 10 Questions</span> <span class="bg-white/20 backdrop-blur px-4 py-2 rounded-full text-white text-sm">⭐ Earn Stars</span>
+    </div>
+   </div><!-- Quiz Screen -->
+   <div id="quiz-screen" class="min-h-full flex flex-col p-4 md:p-6 hidden"><!-- Header -->
+    <div class="flex justify-between items-center mb-4">
+     <div class="bg-white/20 backdrop-blur rounded-full px-4 py-2"><span class="text-white font-semibold">Question <span id="current-q">1</span>/10</span>
+     </div>
+     <div class="flex items-center gap-2 bg-white/20 backdrop-blur rounded-full px-4 py-2"><span class="text-2xl">⭐</span> <span id="score" class="text-white font-bold text-xl">0</span>
+     </div>
+    </div><!-- Progress Bar -->
+    <div class="w-full bg-white/30 rounded-full h-4 mb-6 overflow-hidden">
+     <div id="progress-bar" class="progress-fill bg-gradient-to-r from-yellow-400 to-orange-400 h-full rounded-full" style="width: 10%"></div>
+    </div><!-- Question Card -->
+    <div class="flex-1 flex flex-col">
+     <div id="question-card" class="bg-white rounded-3xl shadow-2xl p-6 md:p-8 mb-6 bounce-in">
+      <div id="question-image" class="flex justify-center mb-6"><!-- Dynamic question image -->
+      </div>
+      <h2 id="question-text" class="text-xl md:text-2xl font-bold text-gray-800 text-center"></h2>
+     </div><!-- Answer Buttons -->
+     <div id="answers" class="grid grid-cols-1 md:grid-cols-2 gap-4"><!-- Dynamic answers -->
+     </div>
+    </div><!-- Feedback Modal -->
+    <div id="feedback-modal" class="fixed inset-0 flex items-center justify-center z-50 hidden">
+     <div class="absolute inset-0 bg-black/50"></div>
+     <div id="feedback-content" class="relative bg-white rounded-3xl p-8 mx-4 text-center bounce-in max-w-sm">
+      <div id="feedback-icon" class="text-6xl mb-4"></div>
+      <h3 id="feedback-title" class="text-2xl font-bold mb-2"></h3>
+      <p id="feedback-text" class="text-gray-600 mb-6"></p><button onclick="nextQuestion()" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold px-8 py-3 rounded-full transition-all"> Continue → </button>
+     </div>
+    </div>
+   </div><!-- Results Screen -->
+   <div id="results-screen" class="min-h-full flex flex-col items-center justify-center p-6 text-center hidden">
+    <div id="confetti-container" class="fixed inset-0 pointer-events-none overflow-hidden"></div>
+    <div class="relative z-10">
+     <div id="result-stars" class="text-6xl mb-4 star-spin"></div>
+     <h2 id="result-title" class="text-4xl md:text-5xl font-bold text-white mb-4 drop-shadow-lg"></h2>
+     <p id="result-score" class="text-2xl text-white/90 mb-2"></p>
+     <p id="result-message" class="text-xl text-white/80 mb-8 max-w-md"></p>
+     <div class="flex flex-col sm:flex-row gap-4 justify-center"><button onclick="restartQuiz()" class="bg-yellow-400 hover:bg-yellow-300 text-purple-900 font-bold text-xl px-8 py-4 rounded-full shadow-lg transform hover:scale-105 transition-all"> 🔄 Play Again </button> <button onclick="showAnswers()" class="bg-white/20 hover:bg-white/30 text-white font-bold text-xl px-8 py-4 rounded-full shadow-lg backdrop-blur transform hover:scale-105 transition-all"> 📖 Review Answers </button>
+     </div>
+    </div>
+   </div><!-- Review Screen -->
+   <div id="review-screen" class="min-h-full flex flex-col p-4 md:p-6 hidden">
+    <div class="flex items-center justify-between mb-6">
+     <h2 class="text-2xl font-bold text-white">📖 Answer Review</h2><button onclick="backToResults()" class="bg-white/20 hover:bg-white/30 text-white font-semibold px-4 py-2 rounded-full backdrop-blur transition-all"> ← Back </button>
+    </div>
+    <div id="review-list" class="flex-1 space-y-4 overflow-auto pb-6"><!-- Dynamic review items -->
+    </div>
+   </div>
+  </div>
+  <script>
+    // Quiz Questions about mBot2 Joystick Control
+    const questions = [
+      {
+        question: "What does pushing the joystick UP make the mBot2 do?",
+        image: "joystick-up",
+        answers: ["Move forward", "Move backward", "Turn left", "Stop"],
+        correct: 0,
+        explanation: "Pushing the joystick UP makes mBot2 move forward! Just like pressing up on a game controller."
+      },
+      {
+        question: "What happens when you push the joystick DOWN?",
+        image: "joystick-down",
+        answers: ["Move forward", "Move backward", "Spin around", "Jump"],
+        correct: 1,
+        explanation: "Pushing DOWN makes mBot2 move backward, away from where it's facing."
+      },
+      {
+        question: "How do you make mBot2 turn LEFT?",
+        image: "joystick-left",
+        answers: ["Push joystick up", "Push joystick down", "Push joystick left", "Push joystick right"],
+        correct: 2,
+        explanation: "Push the joystick LEFT to make mBot2 turn to its left side!"
+      },
+      {
+        question: "What does the joystick look like?",
+        image: "joystick",
+        answers: ["A small stick you can move around", "A big red button", "A screen", "A wheel"],
+        correct: 0,
+        explanation: "The joystick is a small stick that you can push in different directions to control mBot2!"
+      },
+      {
+        question: "If you want mBot2 to turn RIGHT, which way do you push the joystick?",
+        image: "joystick-right",
+        answers: ["Up", "Down", "Left", "Right"],
+        correct: 3,
+        explanation: "Push the joystick RIGHT to make mBot2 turn to its right side!"
+      },
+      {
+        question: "What happens when you let go of the joystick?",
+        image: "joystick-center",
+        answers: ["mBot2 goes faster", "mBot2 stops", "mBot2 spins", "mBot2 beeps"],
+        correct: 1,
+        explanation: "When you let go of the joystick, it returns to the center and mBot2 stops moving!"
+      },
+      {
+        question: "To make mBot2 go forward and turn right at the same time, you push the joystick...",
+        image: "joystick-diagonal",
+        answers: ["Straight up", "Straight down", "Up and to the right", "Down and to the left"],
+        correct: 2,
+        explanation: "You can push the joystick diagonally! Up-right makes mBot2 go forward while turning right."
+      },
+      {
+        question: "The joystick on the mBot2 controller can move in how many directions?",
+        image: "joystick-all",
+        answers: ["Only 2 directions", "Only 4 directions", "Many directions (all around)", "Only 1 direction"],
+        correct: 2,
+        explanation: "The joystick can move in many directions - up, down, left, right, and everywhere in between!"
+      },
+      {
+        question: "What should you do FIRST before using the joystick to control mBot2?",
+        image: "power-on",
+        answers: ["Push the joystick fast", "Turn on mBot2 and connect it", "Spin in a circle", "Close your eyes"],
+        correct: 1,
+        explanation: "Always turn on your mBot2 and make sure it's connected before using the joystick!"
+      },
+      {
+        question: "Why is it important to practice using the joystick slowly at first?",
+        image: "practice",
+        answers: ["To make mBot2 go faster", "To learn how mBot2 moves and control it better", "Because fast is boring", "To make noise"],
+        correct: 1,
+        explanation: "Practicing slowly helps you learn how mBot2 responds, so you can control it better!"
+      }
+    ];
+
+    // Game State
+    let currentQuestion = 0;
+    let score = 0;
+    let userAnswers = [];
+    
+    // Default configuration
+    const defaultConfig = {
+      quiz_title: "mBot2 Joystick Quiz!",
+      welcome_message: "Learn how to control your mBot2 robot with the joystick! 🎮",
+      primary_color: "#6366F1",
+      secondary_color: "#A855F7",
+      text_color: "#FFFFFF",
+      accent_color: "#FACC15",
+      background_color: "#4F46E5",
+      font_family: "Fredoka",
+      font_size: 16
+    };
+
+    // Render question images
+    function getQuestionImage(type) {
+      const images = {
+        "joystick-up": `<svg class="w-24 h-24" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="40" fill="#E0E7FF" stroke="#6366F1" stroke-width="4"/>
+          <circle cx="50" cy="35" r="15" fill="#6366F1"/>
+          <path d="M50 20 L40 35 L60 35 Z" fill="#22D3EE"/>
+        </svg>`,
+        "joystick-down": `<svg class="w-24 h-24" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="40" fill="#E0E7FF" stroke="#6366F1" stroke-width="4"/>
+          <circle cx="50" cy="65" r="15" fill="#6366F1"/>
+          <path d="M50 80 L40 65 L60 65 Z" fill="#F472B6"/>
+        </svg>`,
+        "joystick-left": `<svg class="w-24 h-24" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="40" fill="#E0E7FF" stroke="#6366F1" stroke-width="4"/>
+          <circle cx="35" cy="50" r="15" fill="#6366F1"/>
+          <path d="M20 50 L35 40 L35 60 Z" fill="#34D399"/>
+        </svg>`,
+        "joystick-right": `<svg class="w-24 h-24" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="40" fill="#E0E7FF" stroke="#6366F1" stroke-width="4"/>
+          <circle cx="65" cy="50" r="15" fill="#6366F1"/>
+          <path d="M80 50 L65 40 L65 60 Z" fill="#FB923C"/>
+        </svg>`,
+        "joystick": `<svg class="w-24 h-24" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="40" fill="#E0E7FF" stroke="#6366F1" stroke-width="4"/>
+          <circle cx="50" cy="50" r="18" fill="#6366F1"/>
+          <circle cx="50" cy="50" r="10" fill="#A855F7"/>
+        </svg>`,
+        "joystick-center": `<svg class="w-24 h-24" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="40" fill="#E0E7FF" stroke="#6366F1" stroke-width="4"/>
+          <circle cx="50" cy="50" r="15" fill="#6366F1"/>
+          <text x="50" y="55" text-anchor="middle" fill="white" font-size="12" font-weight="bold">STOP</text>
+        </svg>`,
+        "joystick-diagonal": `<svg class="w-24 h-24" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="40" fill="#E0E7FF" stroke="#6366F1" stroke-width="4"/>
+          <circle cx="65" cy="35" r="15" fill="#6366F1"/>
+          <path d="M75 25 L60 30 L70 40 Z" fill="#FACC15"/>
+        </svg>`,
+        "joystick-all": `<svg class="w-24 h-24" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="40" fill="#E0E7FF" stroke="#6366F1" stroke-width="4"/>
+          <circle cx="50" cy="50" r="12" fill="#6366F1"/>
+          <path d="M50 15 L45 25 L55 25 Z" fill="#22D3EE"/>
+          <path d="M50 85 L45 75 L55 75 Z" fill="#F472B6"/>
+          <path d="M15 50 L25 45 L25 55 Z" fill="#34D399"/>
+          <path d="M85 50 L75 45 L75 55 Z" fill="#FB923C"/>
+        </svg>`,
+        "power-on": `<svg class="w-24 h-24" viewBox="0 0 100 100">
+          <rect x="20" y="30" width="60" height="50" rx="8" fill="#4F46E5"/>
+          <circle cx="50" cy="50" r="15" fill="#22D3EE"/>
+          <path d="M50 40 L50 50 M50 50 L45 60 M50 50 L55 60" stroke="#0E7490" stroke-width="3" fill="none"/>
+          <circle cx="70" cy="40" r="5" fill="#34D399"/>
+        </svg>`,
+        "practice": `<svg class="w-24 h-24" viewBox="0 0 100 100">
+          <rect x="15" y="35" width="70" height="45" rx="8" fill="#4F46E5"/>
+          <circle cx="35" cy="55" r="8" fill="#22D3EE"/>
+          <circle cx="65" cy="55" r="8" fill="#22D3EE"/>
+          <path d="M25 80 Q50 95 75 80" stroke="#A855F7" stroke-width="4" fill="none"/>
+          <text x="50" y="25" text-anchor="middle" fill="#FACC15" font-size="14" font-weight="bold">SLOW</text>
+        </svg>`
+      };
+      return images[type] || images["joystick"];
+    }
+
+    // Answer button colors
+    const answerColors = [
+      { bg: "bg-rose-500 hover:bg-rose-400", text: "text-white" },
+      { bg: "bg-amber-500 hover:bg-amber-400", text: "text-white" },
+      { bg: "bg-emerald-500 hover:bg-emerald-400", text: "text-white" },
+      { bg: "bg-sky-500 hover:bg-sky-400", text: "text-white" }
+    ];
+
+    function startQuiz() {
+      currentQuestion = 0;
+      score = 0;
+      userAnswers = [];
+      document.getElementById("start-screen").classList.add("hidden");
+      document.getElementById("quiz-screen").classList.remove("hidden");
+      document.getElementById("score").textContent = "0";
+      showQuestion();
+    }
+
+    function showQuestion() {
+      const q = questions[currentQuestion];
+      document.getElementById("current-q").textContent = currentQuestion + 1;
+      document.getElementById("progress-bar").style.width = `${((currentQuestion + 1) / questions.length) * 100}%`;
+      
+      document.getElementById("question-image").innerHTML = getQuestionImage(q.image);
+      document.getElementById("question-text").textContent = q.question;
+      
+      const answersContainer = document.getElementById("answers");
+      answersContainer.innerHTML = q.answers.map((answer, index) => `
+        <button onclick="checkAnswer(${index})" class="answer-btn ${answerColors[index].bg} ${answerColors[index].text} font-bold text-lg p-4 rounded-2xl shadow-lg">
+          ${answer}
+        </button>
+      `).join("");
+      
+      // Animate question card
+      const card = document.getElementById("question-card");
+      card.classList.remove("bounce-in");
+      void card.offsetWidth;
+      card.classList.add("bounce-in");
+    }
+
+    function checkAnswer(selected) {
+      const q = questions[currentQuestion];
+      const isCorrect = selected === q.correct;
+      
+      userAnswers.push({
+        question: q.question,
+        selected: selected,
+        correct: q.correct,
+        answers: q.answers,
+        explanation: q.explanation,
+        isCorrect: isCorrect
+      });
+      
+      if (isCorrect) {
+        score++;
+        document.getElementById("score").textContent = score;
+      }
+      
+      showFeedback(isCorrect, q.explanation, q.answers[q.correct]);
+    }
+
+    function showFeedback(isCorrect, explanation, correctAnswer) {
+      const modal = document.getElementById("feedback-modal");
+      const content = document.getElementById("feedback-content");
+      const icon = document.getElementById("feedback-icon");
+      const title = document.getElementById("feedback-title");
+      const text = document.getElementById("feedback-text");
+      
+      if (isCorrect) {
+        icon.textContent = "🌟";
+        title.textContent = "Awesome!";
+        title.className = "text-2xl font-bold mb-2 text-emerald-600";
+        text.textContent = explanation;
+      } else {
+        icon.textContent = "💡";
+        title.textContent = "Good try!";
+        title.className = "text-2xl font-bold mb-2 text-amber-600";
+        text.textContent = `The correct answer is: ${correctAnswer}. ${explanation}`;
+      }
+      
+      modal.classList.remove("hidden");
+      content.classList.remove("bounce-in");
+      void content.offsetWidth;
+      content.classList.add("bounce-in");
+    }
+
+    function nextQuestion() {
+      document.getElementById("feedback-modal").classList.add("hidden");
+      
+      currentQuestion++;
+      if (currentQuestion < questions.length) {
+        showQuestion();
+      } else {
+        showResults();
+      }
+    }
+
+    function showResults() {
+      document.getElementById("quiz-screen").classList.add("hidden");
+      document.getElementById("results-screen").classList.remove("hidden");
+      
+      const percentage = (score / questions.length) * 100;
+      let stars, title, message;
+      
+      if (percentage === 100) {
+        stars = "⭐⭐⭐";
+        title = "Perfect Score!";
+        message = "You're an mBot2 Joystick Master! Amazing job! 🎉";
+      } else if (percentage >= 70) {
+        stars = "⭐⭐";
+        title = "Great Job!";
+        message = "You really know your joystick controls! Keep practicing! 🚀";
+      } else if (percentage >= 50) {
+        stars = "⭐";
+        title = "Good Effort!";
+        message = "You're learning! Try again to get more stars! 💪";
+      } else {
+        stars = "🌱";
+        title = "Keep Learning!";
+        message = "Practice makes perfect! Try again to master the joystick! 📚";
+      }
+      
+      document.getElementById("result-stars").textContent = stars;
+      document.getElementById("result-title").textContent = title;
+      document.getElementById("result-score").textContent = `You got ${score} out of ${questions.length} correct!`;
+      document.getElementById("result-message").textContent = message;
+      
+      if (percentage >= 70) {
+        createConfetti();
+      }
+    }
+
+    function createConfetti() {
+      const container = document.getElementById("confetti-container");
+      container.innerHTML = "";
+      const colors = ["#FACC15", "#F472B6", "#22D3EE", "#34D399", "#A855F7", "#FB923C"];
+      
+      for (let i = 0; i < 50; i++) {
+        const confetti = document.createElement("div");
+        confetti.className = "confetti";
+        confetti.style.left = Math.random() * 100 + "%";
+        confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        confetti.style.animationDelay = Math.random() * 2 + "s";
+        confetti.style.borderRadius = Math.random() > 0.5 ? "50%" : "0";
+        container.appendChild(confetti);
+      }
+    }
+
+    function restartQuiz() {
+      document.getElementById("results-screen").classList.add("hidden");
+      document.getElementById("review-screen").classList.add("hidden");
+      document.getElementById("start-screen").classList.remove("hidden");
+      document.getElementById("confetti-container").innerHTML = "";
+    }
+
+    function showAnswers() {
+      document.getElementById("results-screen").classList.add("hidden");
+      document.getElementById("review-screen").classList.remove("hidden");
+      
+      const reviewList = document.getElementById("review-list");
+      reviewList.innerHTML = userAnswers.map((answer, index) => `
+        <div class="bg-white rounded-2xl p-4 shadow-lg">
+          <div class="flex items-start gap-3">
+            <span class="text-2xl">${answer.isCorrect ? "✅" : "❌"}</span>
+            <div class="flex-1">
+              <p class="font-bold text-gray-800 mb-2">Q${index + 1}: ${answer.question}</p>
+              <p class="text-sm ${answer.isCorrect ? "text-emerald-600" : "text-rose-600"} mb-1">
+                Your answer: ${answer.answers[answer.selected]}
+              </p>
+              ${!answer.isCorrect ? `<p class="text-sm text-emerald-600 mb-1">Correct answer: ${answer.answers[answer.correct]}</p>` : ""}
+              <p class="text-sm text-gray-600 mt-2 bg-gray-100 p-2 rounded-lg">💡 ${answer.explanation}</p>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function backToResults() {
+      document.getElementById("review-screen").classList.add("hidden");
+      document.getElementById("results-screen").classList.remove("hidden");
+    }
+
+    // SDK Initialization
+    async function onConfigChange(config) {
+      const titleEl = document.getElementById("title-text");
+      const welcomeEl = document.getElementById("welcome-text");
+      
+      if (titleEl) {
+        titleEl.textContent = config.quiz_title || defaultConfig.quiz_title;
+      }
+      if (welcomeEl) {
+        welcomeEl.textContent = config.welcome_message || defaultConfig.welcome_message;
+      }
+      
+      // Apply font
+      const fontFamily = config.font_family || defaultConfig.font_family;
+      document.body.style.fontFamily = `${fontFamily}, Fredoka, sans-serif`;
+      
+      // Apply font size scaling
+      const baseSize = config.font_size || defaultConfig.font_size;
+      if (titleEl) titleEl.style.fontSize = `${baseSize * 2.5}px`;
+      if (welcomeEl) welcomeEl.style.fontSize = `${baseSize * 1.25}px`;
+    }
+
+    // Initialize Element SDK
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (value) => {
+                config.background_color = value;
+                window.elementSdk.setConfig({ background_color: value });
+              }
+            },
+            {
+              get: () => config.primary_color || defaultConfig.primary_color,
+              set: (value) => {
+                config.primary_color = value;
+                window.elementSdk.setConfig({ primary_color: value });
+              }
+            },
+            {
+              get: () => config.text_color || defaultConfig.text_color,
+              set: (value) => {
+                config.text_color = value;
+                window.elementSdk.setConfig({ text_color: value });
+              }
+            },
+            {
+              get: () => config.accent_color || defaultConfig.accent_color,
+              set: (value) => {
+                config.accent_color = value;
+                window.elementSdk.setConfig({ accent_color: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (value) => {
+              config.font_family = value;
+              window.elementSdk.setConfig({ font_family: value });
+            }
+          },
+          fontSizeable: {
+            get: () => config.font_size || defaultConfig.font_size,
+            set: (value) => {
+              config.font_size = value;
+              window.elementSdk.setConfig({ font_size: value });
+            }
+          }
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ["quiz_title", config.quiz_title || defaultConfig.quiz_title],
+          ["welcome_message", config.welcome_message || defaultConfig.welcome_message]
+        ])
+      });
+    }
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d229b37e0089359',t:'MTc3MTgwNjUzOS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
